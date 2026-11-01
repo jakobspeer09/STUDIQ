@@ -178,7 +178,7 @@ button.pill{cursor:pointer}.pill .cap{width:20px;height:20px}
 .tw td,.tw th{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
 .tw table:not(.w4) th:first-child,.tw table:not(.w4) td:first-child{min-width:7.5rem}
 .tw td:empty{display:none}
-.xq{margin:.2rem 0 .6rem}.xqb{width:32px;height:32px;min-height:0}
+.xqr{margin-left:.4rem;vertical-align:middle}.xq{margin:.2rem 0 .6rem}.xqb{width:32px;height:32px;min-height:0}
 .xqt{margin:.4rem 0 .4rem;padding:.65rem .9rem;border-radius:14px;background:var(--blueBg);border:1px solid color-mix(in srgb,var(--blue) 30%,var(--line))}
 .xqt[hidden]{display:none}.xqt b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--blue);margin-bottom:.15rem}.xqt p{margin:.25rem 0;font-size:.93rem}
 [data-layout=phone] .tw.stw{border:0;background:none;overflow:visible}
@@ -1373,13 +1373,24 @@ function mdLite(s){const out=[],L=String(s).split(/\r?\n/);let i=0;const special
   const p=[l];i++;while(i<L.length&&L[i].trim()&&!special.test(L[i].trim())){p.push(L[i].trim());i++}out.push({p:p.join(" ")})}
  return out}
 let XQ=0;
-function rb(b,id){const h=rb0(b,id);if(!b||typeof b!=="object"||typeof b.x!=="string"||!b.x.trim())return h;const k="xq"+(++XQ);return h+`<div class="xq"><button class="flag help xqb" data-a="xq" data-v="${k}" aria-pressed="false" aria-label="In einfachen Worten erklären" title="In einfachen Worten erklären">?</button><div class="xqt" id="${k}" hidden><b>In einfachen Worten</b>${b.x.split(/\n+/).map(t=>`<p>${IL(t)}</p>`).join("")}</div></div>`}
-function rb0(b,id){if(!b||typeof b!=="object")return"";
+function xqBox(k,t){return`<div class="xqt" id="${k}" hidden><b>In einfachen Worten</b>${String(t).split(/\n+/).map(x=>`<p>${IL(x)}</p>`).join("")}</div>`}
+function rb(b,id){
+ if(b&&b.table&&Array.isArray(b.table.rows)&&typeof b.x==="string"&&b.x.trim()){
+  /* Tabellen mit „Name: Erklärung“-Zeilen: jede Zeile bekommt ihr eigenes ? (Rest bleibt als Sammelbox) */
+  const L=b.x.split(/\n+/).filter(l=>l.trim()),mp={},rest=[],key=c=>String(c==null?"":c).replace(/\*\*/g,"").trim().toLowerCase();
+  L.forEach(l=>{const m=l.match(/^([^:]{1,40}):\s+(.+)$/);if(m&&mp[key(m[1])]===undefined)mp[key(m[1])]=m[2];else rest.push(l)});
+  const hit=b.table.rows.filter(r=>Array.isArray(r)&&mp[key(r[0])]!==undefined).length;
+  if(hit>=3&&hit>=.7*L.length){const rx={};b.table.rows.forEach(r=>{const k0=Array.isArray(r)?key(r[0]):"";if(mp[k0]!==undefined){const k="xq"+(++XQ);rx[k0]={k,t:mp[k0]}}});
+   const lost=Object.keys(mp).filter(k=>!rx[k]).map(k=>mp[k]);const rr=[...rest,...lost];
+   let h=rb0(b,id,rx);if(rr.length){const k="xq"+(++XQ);h+=`<div class="xq"><button class="flag help xqb" data-a="xq" data-v="${k}" aria-pressed="false" aria-label="In einfachen Worten erklären" title="In einfachen Worten erklären">?</button>${xqBox(k,rr.join("\n"))}</div>`}
+   return h}}
+ const h=rb0(b,id);if(!b||typeof b!=="object"||typeof b.x!=="string"||!b.x.trim())return h;const k="xq"+(++XQ);return h+`<div class="xq"><button class="flag help xqb" data-a="xq" data-v="${k}" aria-pressed="false" aria-label="In einfachen Worten erklären" title="In einfachen Worten erklären">?</button>${xqBox(k,b.x)}</div>`}
+function rb0(b,id,rx){if(!b||typeof b!=="object")return"";
  if(b.h!=null)return b.l===3?`<h3 id="${id}">${IL(b.h)}</h3>`:`<h2 class="dh" id="${id}">${IL(b.h)}</h2>`;
  if(b.p!=null)return`<p>${IL(b.p)}</p>`;
  if(Array.isArray(b.ul))return`<ul>${b.ul.map(x=>`<li>${IL(x)}</li>`).join("")}</ul>`;
  if(Array.isArray(b.ol))return`<ol>${b.ol.map(x=>`<li>${IL(x)}</li>`).join("")}</ol>`;
- if(b.table&&Array.isArray(b.table.rows)){const hd=Array.isArray(b.table.head)?b.table.head:[];const cols=Math.max(hd.length,...b.table.rows.map(r=>Array.isArray(r)?r.length:1));const nc=[];for(let ci=0;ci<cols;ci++)nc[ci]=ci>0&&b.table.rows.length>0&&b.table.rows.every(r=>Array.isArray(r)&&/^\d+$/.test(String(r[ci]??"")));return(b.cap?`<div class="tcap">${IL(b.cap)}</div>`:"")+`<div class="tw${cols>=3&&!nc.some(Boolean)?" stw":""}"><table class="${cols>=3&&!nc.some(Boolean)?"st ":""}${cols>=4?"w4":""}">${hd.some(Boolean)?`<thead><tr>${hd.map((c,ci)=>`<th${nc[ci]?' class="n"':""}>${IL(c)}</th>`).join("")}</tr></thead>`:""}<tbody>${b.table.rows.map(r=>`<tr>${(Array.isArray(r)?r:[r]).map((c,ci)=>`<td${nc[ci]?' class="n"':""} data-l="${E(hd[ci]||"")}">${IL(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+ if(b.table&&Array.isArray(b.table.rows)){const hd=Array.isArray(b.table.head)?b.table.head:[];const cols=Math.max(hd.length,...b.table.rows.map(r=>Array.isArray(r)?r.length:1));const nc=[];for(let ci=0;ci<cols;ci++)nc[ci]=ci>0&&b.table.rows.length>0&&b.table.rows.every(r=>Array.isArray(r)&&/^\d+$/.test(String(r[ci]??"")));return(b.cap?`<div class="tcap">${IL(b.cap)}</div>`:"")+`<div class="tw${cols>=3&&!nc.some(Boolean)?" stw":""}"><table class="${cols>=3&&!nc.some(Boolean)?"st ":""}${cols>=4?"w4":""}">${hd.some(Boolean)?`<thead><tr>${hd.map((c,ci)=>`<th${nc[ci]?' class="n"':""}>${IL(c)}</th>`).join("")}</tr></thead>`:""}<tbody>${b.table.rows.map(r=>`<tr>${(Array.isArray(r)?r:[r]).map((c,ci)=>`<td${nc[ci]?' class="n"':""} data-l="${E(hd[ci]||"")}">${IL(c)}${ci===0&&rx&&rx[String(c).replace(/\*\*/g,"").trim().toLowerCase()]?(o=>`<button class="flag help xqb xqr" data-a="xq" data-v="${o.k}" aria-pressed="false" aria-label="In einfachen Worten erklären" title="In einfachen Worten erklären">?</button>${xqBox(o.k,o.t)}`)(rx[String(c).replace(/\*\*/g,"").trim().toLowerCase()]):""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
  if(b.merk!=null)return`<div class="box merk"><b>Merke</b>${IL(b.merk)}</div>`;
  if(b.falle!=null)return`<div class="box falle"><b>Typischer Fehler</b>${IL(b.falle)}</div>`;return""}
 function docOf(e){const T=e.t||[],Q=e.q||[],tp=topics(e),own=Array.isArray(e.doc)?e.doc:typeof e.doc==="string"?mdLite(e.doc):DOCS[e.id]||[],out=[];
