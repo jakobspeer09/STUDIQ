@@ -405,6 +405,16 @@ h1{letter-spacing:-.02em}h2{letter-spacing:-.01em}
 .repc textarea{font-family:inherit;font-size:1rem;width:100%;margin:.7rem 0;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:.7rem .8rem;resize:vertical;min-height:96px}
 .repb{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.repb .btn{text-align:center}
 .repmsg{margin:.2rem 0 .4rem;padding:.55rem .75rem;border-radius:12px;background:var(--amberBg);border-left:4px solid var(--amber);white-space:pre-wrap}
+/* Diagramme (Physik) */
+.gsvg{width:100%;max-width:460px;display:block;margin:.6rem auto;color:inherit;font-family:inherit}
+.gsvg .ggr{stroke:currentColor;stroke-opacity:.12;stroke-width:1}
+.gsvg .gax{stroke:currentColor;stroke-opacity:.75;stroke-width:1.4}
+.gsvg .ghl{stroke:currentColor;stroke-opacity:.55;stroke-dasharray:4 4;stroke-width:1.2}
+.gsvg .gtk{fill:currentColor;fill-opacity:.7;font-size:10px}
+.gsvg .gal{fill:currentColor;font-size:11px;font-weight:600}
+.gsvg .gti{fill:currentColor;font-size:12px;font-weight:700}
+.gsvg .gcn{font-size:11px;font-weight:700}
+.gsvg .gpt,.gsvg .gpl{fill:currentColor}
 </style></head><body><div id="app"></div><nav id="nav"></nav>
 <script>
 /* ===== PLATZHALTER: hier später Impressum & Datenschutz eintragen ===== */
@@ -919,6 +929,58 @@ setInterval(()=>{if(au&&!document.hidden&&Date.now()-(ui.syncAt||0)>60000)sync()
 
 /* ===== Helfer ===== */
 const $=s=>document.querySelector(s),E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* ===== Diagramme: Koordinatensysteme aus Daten (Quiz-Feld 8 = g, Info-Zeile @@graph {...}) ===== */
+const GCOL=["#2f80ed","#e5484d","#30a46c","#f59e0b"];
+function gNum(v){const r=Math.round(v*1000)/1000;return String(r).replace(".",",")}
+function gSVG(g){
+ if(!g||!Array.isArray(g.x))return "";
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const n=v=>{v=+v;return Number.isFinite(v)?v:0};
+ const [x0,x1,xs]=g.x.map(n);if(!(x1>x0)||!(xs>0))return "";
+ const rows=Array.isArray(g.rows)?g.rows:null;
+ const W=340,L=rows?74:48,R=14,T=g.ti?28:16,B=36;
+ const H=rows?T+B+rows.length*30:236;
+ const [y0,y1,ys]=rows?[0,rows.length,1]:(Array.isArray(g.y)?g.y.map(n):[0,1,1]);
+ if(!(y1>y0)||!(ys>0))return "";
+ const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>H-B-(v-y0)/(y1-y0)*(H-T-B);
+ const f=v=>Math.round(v*10)/10;
+ const id="gc"+Math.random().toString(36).slice(2,8);
+ let s=`<svg class="gsvg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(g.ti||"Diagramm")}">`;
+ s+=`<defs><clipPath id="${id}"><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></clipPath></defs>`;
+ if(g.ti)s+=`<text x="${W/2}" y="16" text-anchor="middle" class="gti">${esc(g.ti)}</text>`;
+ // Gitter + Beschriftung x
+ const nx=Math.min(60,Math.round((x1-x0)/xs)),lx=Math.ceil(nx/8);
+ for(let i=0;i<=nx;i++){const v=x0+i*xs,px=f(X(v));s+=`<line x1="${px}" y1="${T}" x2="${px}" y2="${H-B}" class="ggr"/>`;
+  if(i%lx===0)s+=`<text x="${px}" y="${H-B+14}" text-anchor="middle" class="gtk">${gNum(v)}</text>`}
+ if(rows){
+  rows.forEach((r,i)=>{const yy=f(T+(i+.5)*(H-T-B)/rows.length);
+   s+=`<text x="${L-6}" y="${yy+4}" text-anchor="end" class="gtk">${esc(r[0])}</text><line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" class="gax"/>`;
+   (Array.isArray(r[1])?r[1]:[]).forEach(v=>{s+=`<circle cx="${f(X(n(v)))}" cy="${yy}" r="4.5" fill="${GCOL[i%4]}"/>`})});
+ }else{
+  const ny=Math.min(60,Math.round((y1-y0)/ys)),ly=Math.ceil(ny/7);
+  for(let i=0;i<=ny;i++){const v=y0+i*ys,py=f(Y(v));s+=`<line x1="${L}" y1="${py}" x2="${W-R}" y2="${py}" class="ggr"/>`;
+   if(i%ly===0)s+=`<text x="${L-5}" y="${py+4}" text-anchor="end" class="gtk">${gNum(v)}</text>`}
+  const ax=f(Y(Math.min(Math.max(0,y0),y1))),ay=f(X(Math.min(Math.max(0,x0),x1)));
+  s+=`<line x1="${L}" y1="${ax}" x2="${W-R+4}" y2="${ax}" class="gax"/><line x1="${ay}" y1="${H-B}" x2="${ay}" y2="${T-6}" class="gax"/>`;
+  // Kurven
+  const used=[];
+  (Array.isArray(g.c)?g.c:[]).forEach((c,i)=>{const p=(c.p||[0]).map(n),a=Math.max(x0,n(c.a??x0)),b=Math.min(x1,n(c.b??x1));if(!(b>a))return;
+   const fy=t=>p.reduce((acc,k,j)=>acc+k*Math.pow(t,j),0),col=GCOL[(c.k??i)%4],pts=[];
+   for(let j=0;j<=80;j++){const t=a+(b-a)*j/80;pts.push(f(X(t))+","+f(Y(fy(t))))}
+   if(c.f)s+=`<polygon clip-path="url(#${id})" points="${f(X(a))},${f(Y(0))} ${pts.join(" ")} ${f(X(b))},${f(Y(0))}" fill="${col}" fill-opacity=".18"/>`;
+   s+=`<polyline clip-path="url(#${id})" points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.4"${c.d?' stroke-dasharray="6 4"':""}/>`;
+   if(c.n){let te=b;for(let j=80;j>=0;j--){const t=a+(b-a)*j/80,v=fy(t);if(v>=y0&&v<=y1){te=t;break}}
+    let tx=Math.min(Math.max(X(te)-4,L+40),W-R-4),ty=Math.min(Math.max(Y(fy(te))-7,T+11),H-B-4);
+    for(let k=0;k<4&&used.some(u=>Math.abs(u[0]-tx)<70&&Math.abs(u[1]-ty)<13);k++)ty=Math.min(ty+14,H-B-4);
+    used.push([tx,ty]);s+=`<text x="${f(tx)}" y="${f(ty)}" text-anchor="end" class="gcn" fill="${col}">${esc(c.n)}</text>`}});
+  (Array.isArray(g.hl)?g.hl:[]).forEach(h=>{s+=`<line x1="${f(X(n(h[0])))}" y1="${f(Y(n(h[1])))}" x2="${f(X(n(h[2])))}" y2="${f(Y(n(h[3])))}" class="ghl"/>`});
+  (Array.isArray(g.pt)?g.pt:[]).forEach(p=>{const px=f(X(n(p[0]))),py=f(Y(n(p[1])));
+   s+=`<circle cx="${px}" cy="${py}" r="3.5" class="gpt"/>`;if(p[2])s+=`<text x="${px+6}" y="${py-6}" class="gcn gpl">${esc(p[2])}</text>`});
+  if(g.yl)s+=`<text x="${L+5}" y="${T+6}" class="gal">${esc(g.yl)}</text>`;
+ }
+ if(g.xl)s+=`<text x="${W-R}" y="${H-6}" text-anchor="end" class="gal">${esc(g.xl)}</text>`;
+ return s+"</svg>";
+}
 const hh=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return(h>>>0).toString(36)};
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const exams=()=>{const gi=new Set(GL.map(e=>e.id));return[...EXAMS,...GL.filter(e=>!EXAMS.some(b=>b.id===e.id)),...st.custom.filter(e=>!gi.has(e.id))].map(e=>st.ov&&st.ov[e.id]?{...e,...st.ov[e.id]}:e)};
@@ -938,7 +1000,7 @@ function nq0(x){if(!Array.isArray(x)||typeof x[1]!=="string")return null;const t
  if(ty==="match"){const o=(Array.isArray(x[2])?x[2]:[]).filter(p=>Array.isArray(p)&&p.length>=2).map(p=>[String(p[0]),String(p[1])]);if(o.length<2)return null;return{t,q,o,a:0,w,ty}}
  if(!Array.isArray(x[2])||x[2].length<2||!Number.isInteger(x[3])||x[3]<0||x[3]>=x[2].length)return null;
  return{t,q,o:x[2].map(String),a:x[3],w,ty:"mc"}}
-function nq(x){const o=nq0(x);if(o&&Array.isArray(x)&&typeof x[6]==="string"&&x[6].trim())o.h=x[6].trim();return o}
+function nq(x){const o=nq0(x);if(o&&Array.isArray(x)&&typeof x[6]==="string"&&x[6].trim())o.h=x[6].trim();if(o&&Array.isArray(x)&&x[7]&&typeof x[7]==="object"&&!Array.isArray(x[7]))o.dg=x[7];return o}
 /* Hilfe zur Frage: eigener Hilfetext (7. Feld der Aufgabe), sonst passende Begriffe aus der Begriffsliste */
 function helpHtml(q,ex){
  if(q.h)return`<b>So ist die Frage gemeint</b>${q.h.split(/\n+/).map(p=>`<p>${E(p)}</p>`).join("")}`;
@@ -1219,7 +1281,7 @@ function runView(r){const ex=exams().find(e=>e.id===r.ex)||cur(),map=Object.from
   return`<div class="mrow ${c}"><span>${E(pr[0])}</span><select data-m="${k}" ${lock?"disabled":""}><option value="">Wählen …</option>${ord.map(ri=>`<option value="${ri}" ${v===ri?"selected":""}>${E(q.o[ri][1])}</option>`).join("")}</select></div>`}).join("")}
  const needChk=typed&&r.mode==="training"&&!lock;
  const willRep=r.mode==="training"&&r.phase!==1&&r.ids.some(i=>map[i]&&r.a[i]!==undefined&&!okf(r,map[i],i));
- return`${r.tl?`<div class="tmr ${tmRem(r)<=60?"low":""}" id="tmr">${tmFmt(tmRem(r))}</div>`:""}<div class="tagrow"><div class="tag">${r.phase===1?"Wiederholung · ":""}${E(q.t)} · ${TYN[ty]} · Frage ${r.i+1} von ${r.ids.length}</div><span class="acts">${lock?aiBtn(id):""}${helpBtn(id)}${flagBtn("q",id)}</span></div><div class="bar"><i style="width:${100*r.i/r.ids.length}%"></i></div><div class="hbox box merk" id="hb-${E(id)}" hidden>${helpHtml(q,ex)}</div>${typed?"":`<div class="q">${E(q.q)}</div>`}${body}
+ return`${r.tl?`<div class="tmr ${tmRem(r)<=60?"low":""}" id="tmr">${tmFmt(tmRem(r))}</div>`:""}<div class="tagrow"><div class="tag">${r.phase===1?"Wiederholung · ":""}${E(q.t)} · ${TYN[ty]} · Frage ${r.i+1} von ${r.ids.length}</div><span class="acts">${lock?aiBtn(id):""}${helpBtn(id)}${flagBtn("q",id)}</span></div><div class="bar"><i style="width:${100*r.i/r.ids.length}%"></i></div><div class="hbox box merk" id="hb-${E(id)}" hidden>${helpHtml(q,ex)}</div>${q.dg?gSVG(q.dg):""}${typed?"":`<div class="q">${E(q.q)}</div>`}${body}
  ${ui.hint&&needChk?`<p class="mute">${E(ui.hint)}</p>`:""}
  ${lock?`<div class="box ${good?"merk":"falle"}"><b>${good?"Richtig":"Leider falsch"}</b>${good?"":`Richtig ist: ${corr(q)}<br>`}${E(q.w)}</div>${r.phase!==1?`<div class="corr"><button class="chip" data-a="flip">${good?"Doch als falsch werten":"Trotzdem als richtig werten"}</button></div>`:""}`:""}
  <div class="row" style="margin-top:1rem"><button class="btn" data-a="quit">Abbrechen</button>${needChk?`<button class="btn pri" data-a="chk">Prüfen</button>`:`<button class="btn pri" data-a="next" ${!typed&&ans===undefined?"disabled":""}>${r.i+1===r.ids.length?(willRep?"Falsche wiederholen":"Auswerten"):"Weiter"}</button>`}</div>`}
@@ -1235,7 +1297,7 @@ document.addEventListener("visibilitychange",()=>{const r=st.run;if(!document.hi
 function resultView(r){const ex=exams().find(e=>e.id===r.ex)||cur(),map=Object.fromEntries(QL(ex).map(x=>[x.id,x])),R=R0(r),ok=R.ids.filter(i=>map[i]&&okf(R,map[i],i)).length,n=R.ids.length||1,bad=R.ids.filter(i=>map[i]&&!okf(R,map[i],i));
  return`<h1>Ergebnis</h1>${ok/n>=.7?'<div class="thumb">👍</div>':""}${ok===n?'<span class="perfect"></span>':""}<div class="card"><div class="big">${ok}/${n}</div><p class="mute">${Math.round(100*ok/n)}% richtig · ${ok===n?"Fehlerfrei!":ok/n>=.75?"Stark, fast sicher.":"Noch üben, schau dir die Fehler an."}</p>${r.mode==="exam"?gradeBox(ok/n,r):""}</div>
  ${r.res0?`<p class="mute">Die falsch beantworteten Fragen wurden am Ende nochmal wiederholt. Gewertet wird der erste Durchgang.</p>`:""}
- ${bad.length?`<h2>Das war falsch</h2>${bad.map(i=>{const q=map[i];return`<div class="card"><div class="tagrow"><b>${E(q.q)}</b><span class="acts">${aiBtn(i)}${flagBtn("q",i)}</span></div><p class="mute">Deine Antwort: ${mine(q,R.a[i])}</p><div class="box merk"><b>Richtig: ${corr(q)}</b>${E(q.w)}</div><button class="chip" data-a="rflip" data-v="${E(i)}">Trotzdem als richtig werten</button></div>`}).join("")}`:""}
+ ${bad.length?`<h2>Das war falsch</h2>${bad.map(i=>{const q=map[i];return`<div class="card"><div class="tagrow"><b>${E(q.q)}</b><span class="acts">${aiBtn(i)}${flagBtn("q",i)}</span></div>${q.dg?gSVG(q.dg):""}<p class="mute">Deine Antwort: ${mine(q,R.a[i])}</p><div class="box merk"><b>Richtig: ${corr(q)}</b>${E(q.w)}</div><button class="chip" data-a="rflip" data-v="${E(i)}">Trotzdem als richtig werten</button></div>`}).join("")}`:""}
  <div class="row"><button class="btn pri" data-a="again">Neue Runde</button><button class="btn" data-a="go" data-v="terms">Begriffe wiederholen</button></div>`}
 function start(){const ex=cur(),s=st.set;if(!ex)return;ui.qmsg="";let pool=QL(ex).filter(x=>(!s.topics.length||s.topics.includes(x.t))&&(!s.qt||s.qt==="all"||x.ty===s.qt));
  if(ui.onlyWrong)pool=pool.filter(x=>st.qs[x.id]&&st.qs[x.id].l===0);
@@ -1360,13 +1422,14 @@ function endT(k){const R=(k==="v"?vr:tr).res,t=R.g+R.o+R.r||1;return`<h1>Runde g
 
 /* ===== Infos (Dokument-Ansicht) ===== */
 const IL=s=>E(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
-function mdLite(s){const out=[],L=String(s).split(/\r?\n/);let i=0;const special=/^(#{1,3}\s|\||[-*]\s|\d+[.)]\s|>\s|!\s|\?\?\s)/;
+function mdLite(s){const out=[],L=String(s).split(/\r?\n/);let i=0;const special=/^(#{1,3}\s|\||[-*]\s|\d+[.)]\s|>\s|!\s|\?\?\s|@@graph\s)/;
  while(i<L.length){const l=L[i].trim();if(!l){i++;continue}let m;
   if((m=l.match(/^(#{1,3})\s+(.*)$/))){out.push({h:m[2],l:m[1].length===3?3:2});i++;continue}
   if(l[0]==="|"){const rows=[];while(i<L.length&&L[i].trim()[0]==="|"){rows.push(L[i].trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim()));i++}
    const sp=rows.length>1&&rows[1].every(c=>/^:?-{2,}:?$/.test(c));out.push({table:{head:sp?rows[0]:[],rows:sp?rows.slice(2):rows}});continue}
   if(/^[-*]\s+/.test(l)){const a=[];while(i<L.length&&/^[-*]\s+/.test(L[i].trim())){a.push(L[i].trim().replace(/^[-*]\s+/,""));i++}out.push({ul:a});continue}
   if(/^\d+[.)]\s+/.test(l)){const a=[];while(i<L.length&&/^\d+[.)]\s+/.test(L[i].trim())){a.push(L[i].trim().replace(/^\d+[.)]\s+/,""));i++}out.push({ol:a});continue}
+  if(l.startsWith("@@graph ")){try{const g=JSON.parse(l.slice(8));if(g&&typeof g==="object"&&!Array.isArray(g))out.push({dg:g})}catch(e){}i++;continue}
   if(l.startsWith("?? ")){const lb=out[out.length-1];if(lb)lb.x=(lb.x?lb.x+"\n":"")+l.slice(3);i++;continue}
   if(l.startsWith("> ")){out.push({merk:l.slice(2)});i++;continue}
   if(l.startsWith("! ")){out.push({falle:l.slice(2)});i++;continue}
@@ -1386,6 +1449,7 @@ function rb(b,id){
    return h}}
  const h=rb0(b,id);if(!b||typeof b!=="object"||typeof b.x!=="string"||!b.x.trim())return h;const k="xq"+(++XQ);return h+`<div class="xq"><button class="flag help xqb" data-a="xq" data-v="${k}" aria-pressed="false" aria-label="In einfachen Worten erklären" title="In einfachen Worten erklären">?</button>${xqBox(k,b.x)}</div>`}
 function rb0(b,id,rx){if(!b||typeof b!=="object")return"";
+ if(b.dg)return gSVG(b.dg);
  if(b.h!=null)return b.l===3?`<h3 id="${id}">${IL(b.h)}</h3>`:`<h2 class="dh" id="${id}">${IL(b.h)}</h2>`;
  if(b.p!=null)return`<p>${IL(b.p)}</p>`;
  if(Array.isArray(b.ul))return`<ul>${b.ul.map(x=>`<li>${IL(x)}</li>`).join("")}</ul>`;
